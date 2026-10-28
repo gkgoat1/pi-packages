@@ -72,13 +72,18 @@ const external = [
 ];
 
 const entryPoints = [];
+const durableEntryPoints = [];
 for (const name of await readdir(extensionsDir)) {
 	const entry = join(extensionsDir, name, "index.ts");
 	if (existsSync(entry)) entryPoints.push(entry);
 	// Optional pi-durable entrypoint: dist/<name>/durable.js, a library module
-	// (not a pi-coding-agent extension) for durable Harness registries.
+	// (not a pi-coding-agent extension) for durable Harness registries. Built
+	// WITHOUT the createRequire banner below: durable hosts include Cloudflare
+	// workerd, where import.meta.url is not a file URL and the banner's eager
+	// createRequire(import.meta.url) throws at module init. Durable bundles
+	// inline no CJS dependencies, so the shim is dead weight there.
 	const durableEntry = join(extensionsDir, name, "durable.ts");
-	if (existsSync(durableEntry)) entryPoints.push(durableEntry);
+	if (existsSync(durableEntry)) durableEntryPoints.push(durableEntry);
 }
 
 // The env relay is a durable-only library (no pi-coding-agent extension):
@@ -120,6 +125,27 @@ const result = await esbuild.build({
 		].join(""),
 	},
 });
+
+if (durableEntryPoints.length > 0) {
+	const durableResult = await esbuild.build({
+		entryPoints: durableEntryPoints,
+		bundle: true,
+		format: "esm",
+		platform: "neutral",
+		target: "es2022",
+		outbase: extensionsDir,
+		outdir: outDir,
+		external,
+		sourcemap: false,
+		sourcesContent: false,
+		logLevel: "info",
+		metafile: true,
+	});
+	for (const [out, info] of Object.entries(durableResult.metafile.outputs).sort((a, b) => a[0].localeCompare(b[0]))) {
+		const rel = out.replace(/^(.*?\/dist\/)/, "dist/");
+		console.log(`  ${rel}  ${Math.round(info.bytes / 1024)}KB (durable, no require banner)`);
+	}
+}
 
 const entries = Object.entries(result.metafile.outputs).sort((a, b) => a[0].localeCompare(b[0]));
 console.log("\nbundled extensions:");
