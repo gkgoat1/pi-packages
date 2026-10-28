@@ -1,0 +1,53 @@
+{
+	"name": "readTextFile: existing file reads, missing file is not_found",
+	"files": {
+		"hello.txt": "hello\nworld\n"
+	},
+	"steps": [
+		{
+			"client": {
+				"type": "hello",
+				"protocol": 1
+			},
+			"server": {
+				"type": "hello",
+				"protocol": 1
+			}
+		},
+		{
+			"client": {
+				"type": "req",
+				"id": 1,
+				"op": "readTextFile",
+				"args": [
+					"hello.txt"
+				]
+			},
+			"server": {
+				"type": "res",
+				"id": 1,
+				"ok": true,
+				"value": "hello\nworld\n"
+			}
+		},
+		{
+			"client": {
+				"type": "req",
+				"id": 2,
+				"op": "readTextFile",
+				"args": [
+					"missing.txt"
+				]
+			},
+			"server": {
+				"type": "res",
+				"id": 2,
+				"ok": false,
+				"error": {
+					"kind": "file",
+					"code": "not_found"
+				}
+			}
+		}
+	]
+}

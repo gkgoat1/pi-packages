@@ -19,3 +19,4 @@ export { RelayedExecutionEnv, type RelayedExecutionEnvOptions } from "./src/rela
 export { FallbackExecutionEnv, type FallbackExecutionEnvOptions } from "./src/fallback.ts";
 export { RelayConnectionError, createLinkedTransports, type RelayTransport } from "./src/transport.ts";
 export { connectWebSocketRelay, webSocketTransport, type WebSocketLike } from "./src/websocket.ts";
+export { runEnvRelayFixture, MemoryExecutionEnv, type EnvRelayFixture } from "./src/testing.ts";

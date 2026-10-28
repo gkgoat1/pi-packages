@@ -1,0 +1,47 @@
+{
+	"name": "exec: stdout streams as exec-output before the exit result",
+	"files": {},
+	"steps": [
+		{
+			"client": {
+				"type": "hello",
+				"protocol": 1
+			},
+			"server": {
+				"type": "hello",
+				"protocol": 1
+			}
+		},
+		{
+			"client": {
+				"type": "req",
+				"id": 1,
+				"op": "exec",
+				"args": [
+					[
+						"sh",
+						"-c",
+						"printf hello"
+					],
+					{}
+				]
+			},
+			"server": [
+				{
+					"type": "exec-output",
+					"id": 1,
+					"stream": "stdout",
+					"text": "hello"
+				},
+				{
+					"type": "res",
+					"id": 1,
+					"ok": true,
+					"value": {
+						"exitCode": 0
+					}
+				}
+			]
+		}
+	]
+}

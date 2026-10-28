@@ -1,0 +1,34 @@
+{
+	"name": "hello: token required, wrong token rejected, right token accepted",
+	"files": {},
+	"serveOptions": {
+		"token": "fixture-secret"
+	},
+	"steps": [
+		{
+			"client": {
+				"type": "hello",
+				"protocol": 1
+			},
+			"server": {
+				"type": "hello",
+				"protocol": 1,
+				"error": "unauthorized"
+			}
+		}
+	],
+	"restart": true,
+	"stepsAfterRestart": [
+		{
+			"client": {
+				"type": "hello",
+				"protocol": 1,
+				"token": "fixture-secret"
+			},
+			"server": {
+				"type": "hello",
+				"protocol": 1
+			}
+		}
+	]
+}
