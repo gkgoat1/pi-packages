@@ -46,6 +46,20 @@ function decodeUnknown(value) {
   }
   return value;
 }
+function serializeError(error) {
+  if (error instanceof FileError) {
+    return { kind: "file", code: error.code, message: error.message, ...error.path === void 0 ? {} : { path: error.path } };
+  }
+  if (error instanceof ExecutionError) {
+    return {
+      kind: "exec",
+      code: error.code,
+      message: error.message,
+      ...error.spillPath === void 0 ? {} : { spillPath: error.spillPath }
+    };
+  }
+  return { kind: "other", code: "unknown", message: error instanceof Error ? error.message : String(error) };
+}
 function deserializeError(serialized) {
   if (serialized.kind === "file") return new FileError(serialized.code, serialized.message, serialized.path);
   if (serialized.kind === "exec") {
@@ -54,6 +68,10 @@ function deserializeError(serialized) {
     return error;
   }
   return new Error(serialized.message);
+}
+function encodeResult(result) {
+  if (result.ok) return { ok: true, value: encodeValue(result.value) };
+  return { ok: false, error: serializeError(result.error) };
 }
 function decodeResult(response) {
   if (response.ok) return ok(decodeValue(response.value));
@@ -593,12 +611,741 @@ function connectWebSocketRelay(url, options = {}) {
     });
   });
 }
+
+// env-relay/src/testing.ts
+import {
+  err as err4,
+  ok as ok4,
+  ExecutionError as ExecutionError4,
+  FileError as FileError5
+} from "@earendil-works/pi-durable/env";
+
+// env-relay/src/serve.ts
+import { BACKGROUND_CONTEXT, withCancel } from "@earendil-works/chord/context";
+import {
+  err as err3,
+  ok as ok3,
+  FileError as FileError4
+} from "@earendil-works/pi-durable/env";
+var WRITE_OPS = /* @__PURE__ */ new Set(["writeFile", "appendFile", "truncateFile", "renameFile", "createDir", "remove", "createTempDir", "createTempFile"]);
+var PATH_OPS = /* @__PURE__ */ new Set([
+  "absolutePath",
+  "canonicalPath",
+  "readTextFile",
+  "readTextLines",
+  "readBinaryFile",
+  "writeFile",
+  "appendFile",
+  "truncateFile",
+  "flushFile",
+  "renameFile",
+  "fileInfo",
+  "listDir",
+  "listFiles",
+  "exists",
+  "createDir",
+  "remove",
+  "openBinaryReader",
+  "openTextLineReader",
+  "openDirReader"
+]);
+function serveEnvRelay(env, transport, options = {}) {
+  let handshaken = false;
+  const readers = /* @__PURE__ */ new Map();
+  let nextHandle = 1;
+  const inFlight = /* @__PURE__ */ new Map();
+  const send = (frame) => transport.send(frame);
+  const respond = (id, result) => {
+    const encoded = encodeResult(result);
+    send({ type: "res", id, ok: encoded.ok, value: encoded.value, error: encoded.error });
+  };
+  const fail = (id, error) => {
+    send({ type: "res", id, ok: false, error: serializeError(error) });
+  };
+  const jailCheck = async (path, context) => {
+    if (options.root === void 0 || typeof path !== "string") return void 0;
+    const resolved = await env.absolutePath(path, context);
+    if (!resolved.ok) return resolved.error;
+    const root = options.root.replace(/\/+$/, "");
+    if (resolved.value !== root && !resolved.value.startsWith(`${root}/`)) {
+      return new FileError4("permission_denied", `path escapes the relay root ${root}`, path);
+    }
+    return void 0;
+  };
+  const callContext = (request) => {
+    const { context, cancel } = withCancel(BACKGROUND_CONTEXT);
+    inFlight.set(request.id, { cancel });
+    return context;
+  };
+  const dispatch = async (request) => {
+    const { id, op, args } = request;
+    try {
+      if (options.readOnly && (WRITE_OPS.has(op) || op === "exec")) {
+        fail(id, new FileError4("permission_denied", `relay is read-only: ${op}`));
+        return;
+      }
+      if (PATH_OPS.has(op)) {
+        const violation = await jailCheck(args[0], BACKGROUND_CONTEXT);
+        if (violation) {
+          respond(id, err3(violation));
+          return;
+        }
+      }
+      const context = callContext(request);
+      try {
+        await run(request, context);
+      } finally {
+        inFlight.delete(id);
+      }
+    } catch (error) {
+      fail(id, error);
+    }
+  };
+  const run = async (request, context) => {
+    const { id, op, args } = request;
+    switch (op) {
+      case "exec": {
+        const [command, execOptions] = args;
+        const result = await env.exec(command, {
+          ...execOptions,
+          onOutput: (text, _ctx, info) => {
+            send({ type: "exec-output", id, stream: info.stream, text });
+          }
+        }, context);
+        respond(id, result);
+        return;
+      }
+      case "openBinaryReader":
+      case "openTextLineReader":
+      case "openDirReader": {
+        const opened = await env[op](...args, context);
+        if (!opened.ok) {
+          respond(id, opened);
+          return;
+        }
+        const handle = nextHandle++;
+        readers.set(handle, opened.value);
+        respond(id, { ok: true, value: { handle } });
+        return;
+      }
+      case "cleanup": {
+        for (const reader of readers.values()) await reader.close(context).catch(() => {
+        });
+        readers.clear();
+        respond(id, { ok: true, value: void 0 });
+        return;
+      }
+      default:
+        break;
+    }
+    const readerMatch = /^(binaryReader|textLineReader|dirReader)\.(\w+)$/.exec(op);
+    if (readerMatch) {
+      const reader = readers.get(args[0]);
+      if (!reader) {
+        fail(id, new FileError4("invalid", `unknown reader handle ${String(args[0])}`));
+        return;
+      }
+      if (readerMatch[2] === "close") {
+        readers.delete(args[0]);
+        await reader.close(context);
+        respond(id, ok3(void 0));
+        return;
+      }
+      let result;
+      if (readerMatch[1] === "binaryReader" && "read" in reader) {
+        const binary = reader;
+        if (readerMatch[2] === "info") result = await binary.info(context);
+        else if (readerMatch[2] === "read") result = await binary.read(args[1], args[2], context);
+        else result = await binary.scanLines(args[1], context);
+      } else if (readerMatch[1] === "textLineReader" && "readLine" in reader) {
+        result = await reader.readLine(context);
+      } else if (readerMatch[1] === "dirReader" && "next" in reader) {
+        result = await reader.next(args[1], context);
+      } else {
+        fail(id, new Error(`unknown reader op: ${op}`));
+        return;
+      }
+      respond(id, result);
+      return;
+    }
+    const method = OPS[op];
+    if (method === void 0) {
+      fail(id, new Error(`unknown relay op: ${op}`));
+      return;
+    }
+    respond(id, await method(env, args, context));
+  };
+  const OPS = {
+    absolutePath: (e, [p], c) => e.absolutePath(p, c),
+    joinPath: (e, [parts], c) => e.joinPath(parts, c),
+    canonicalPath: (e, [p], c) => e.canonicalPath(p, c),
+    readTextFile: (e, [p], c) => e.readTextFile(p, c),
+    readTextLines: (e, [p, o], c) => e.readTextLines(p, o, c),
+    readBinaryFile: (e, [p], c) => e.readBinaryFile(p, c),
+    writeFile: (e, [p, content], c) => e.writeFile(p, content, c),
+    appendFile: (e, [p, content], c) => e.appendFile(p, content, c),
+    truncateFile: (e, [p, size], c) => e.truncateFile(p, size, c),
+    flushFile: (e, [p], c) => e.flushFile(p, c),
+    renameFile: (e, [from, to], c) => e.renameFile(from, to, c),
+    fileInfo: (e, [p], c) => e.fileInfo(p, c),
+    listDir: (e, [p], c) => e.listDir(p, c),
+    exists: (e, [p], c) => e.exists(p, c),
+    createDir: (e, [p, o], c) => e.createDir(p, o, c),
+    remove: (e, [p, o], c) => e.remove(p, o, c),
+    createTempDir: (e, [prefix], c) => e.createTempDir(prefix, c),
+    createTempFile: (e, [o], c) => e.createTempFile(o, c),
+    listFiles: async (e, [p, o], c) => {
+      if (typeof e.listFiles !== "function") return err3(new FileError4("not_supported", "the server environment does not implement listFiles"));
+      return e.listFiles(p, o, c);
+    }
+  };
+  transport.onMessage = (raw) => {
+    const frame = raw;
+    if (frame.type === "hello") {
+      if (frame.protocol !== RELAY_PROTOCOL_VERSION) {
+        send({ type: "hello", protocol: RELAY_PROTOCOL_VERSION, error: `unsupported protocol ${String(frame.protocol)}` });
+        return;
+      }
+      if (options.token !== void 0 && frame.token !== options.token) {
+        send({ type: "hello", protocol: RELAY_PROTOCOL_VERSION, error: "unauthorized" });
+        return;
+      }
+      handshaken = true;
+      send({
+        type: "hello",
+        protocol: RELAY_PROTOCOL_VERSION,
+        envId: env.id,
+        features: { listFiles: typeof env.listFiles === "function", watch: false }
+      });
+      return;
+    }
+    if (!handshaken) return;
+    if (frame.type === "cancel") {
+      inFlight.get(frame.id)?.cancel(new FileError4("aborted", "cancelled by the relay client"));
+      return;
+    }
+    if (frame.type === "req") void dispatch(frame);
+  };
+  transport.onClose = () => {
+    handshaken = false;
+    for (const pending of inFlight.values()) pending.cancel(new FileError4("aborted", "relay connection closed"));
+    inFlight.clear();
+    readers.clear();
+  };
+}
+
+// env-relay/fixtures/hello-auth.json
+var hello_auth_default = {
+  name: "hello: token required, wrong token rejected, right token accepted",
+  files: {},
+  serveOptions: {
+    token: "fixture-secret"
+  },
+  steps: [
+    {
+      client: {
+        type: "hello",
+        protocol: 1
+      },
+      server: {
+        type: "hello",
+        protocol: 1,
+        error: "unauthorized"
+      }
+    }
+  ],
+  restart: true,
+  stepsAfterRestart: [
+    {
+      client: {
+        type: "hello",
+        protocol: 1,
+        token: "fixture-secret"
+      },
+      server: {
+        type: "hello",
+        protocol: 1
+      }
+    }
+  ]
+};
+
+// env-relay/fixtures/read-text-file.json
+var read_text_file_default = {
+  name: "readTextFile: existing file reads, missing file is not_found",
+  files: {
+    "hello.txt": "hello\nworld\n"
+  },
+  steps: [
+    {
+      client: {
+        type: "hello",
+        protocol: 1
+      },
+      server: {
+        type: "hello",
+        protocol: 1
+      }
+    },
+    {
+      client: {
+        type: "req",
+        id: 1,
+        op: "readTextFile",
+        args: [
+          "hello.txt"
+        ]
+      },
+      server: {
+        type: "res",
+        id: 1,
+        ok: true,
+        value: "hello\nworld\n"
+      }
+    },
+    {
+      client: {
+        type: "req",
+        id: 2,
+        op: "readTextFile",
+        args: [
+          "missing.txt"
+        ]
+      },
+      server: {
+        type: "res",
+        id: 2,
+        ok: false,
+        error: {
+          kind: "file",
+          code: "not_found"
+        }
+      }
+    }
+  ]
+};
+
+// env-relay/fixtures/readonly-write.json
+var readonly_write_default = {
+  name: "readOnly serve: write and exec are permission_denied",
+  files: {},
+  serveOptions: {
+    readOnly: true
+  },
+  steps: [
+    {
+      client: {
+        type: "hello",
+        protocol: 1
+      },
+      server: {
+        type: "hello",
+        protocol: 1
+      }
+    },
+    {
+      client: {
+        type: "req",
+        id: 1,
+        op: "writeFile",
+        args: [
+          "new.txt",
+          "data"
+        ]
+      },
+      server: {
+        type: "res",
+        id: 1,
+        ok: false,
+        error: {
+          kind: "file",
+          code: "permission_denied"
+        }
+      }
+    },
+    {
+      client: {
+        type: "req",
+        id: 2,
+        op: "exec",
+        args: [
+          [
+            "sh",
+            "-c",
+            "printf hi"
+          ],
+          {}
+        ]
+      },
+      server: {
+        type: "res",
+        id: 2,
+        ok: false,
+        error: {
+          kind: "file",
+          code: "permission_denied"
+        }
+      }
+    }
+  ]
+};
+
+// env-relay/fixtures/exec-stream.json
+var exec_stream_default = {
+  name: "exec: stdout streams as exec-output before the exit result",
+  files: {},
+  steps: [
+    {
+      client: {
+        type: "hello",
+        protocol: 1
+      },
+      server: {
+        type: "hello",
+        protocol: 1
+      }
+    },
+    {
+      client: {
+        type: "req",
+        id: 1,
+        op: "exec",
+        args: [
+          [
+            "sh",
+            "-c",
+            "printf hello"
+          ],
+          {}
+        ]
+      },
+      server: [
+        {
+          type: "exec-output",
+          id: 1,
+          stream: "stdout",
+          text: "hello"
+        },
+        {
+          type: "res",
+          id: 1,
+          ok: true,
+          value: {
+            exitCode: 0
+          }
+        }
+      ]
+    }
+  ]
+};
+
+// env-relay/fixtures/exec-cancel.json
+var exec_cancel_default = {
+  name: "cancel: an in-flight exec resolves aborted",
+  files: {},
+  steps: [
+    {
+      client: {
+        type: "hello",
+        protocol: 1
+      },
+      server: {
+        type: "hello",
+        protocol: 1
+      }
+    },
+    {
+      client: {
+        type: "req",
+        id: 1,
+        op: "exec",
+        args: [
+          [
+            "sh",
+            "-c",
+            "sleep 30"
+          ],
+          {}
+        ]
+      },
+      server: "async"
+    },
+    {
+      client: {
+        type: "cancel",
+        id: 1
+      },
+      server: {
+        type: "res",
+        id: 1,
+        ok: false,
+        error: {
+          kind: "exec",
+          code: "aborted"
+        }
+      }
+    }
+  ]
+};
+
+// env-relay/fixtures/jail-escape.json
+var jail_escape_default = {
+  name: "jail: a path outside the root is permission_denied",
+  files: {
+    "inside.txt": "safe\n"
+  },
+  steps: [
+    {
+      client: {
+        type: "hello",
+        protocol: 1
+      },
+      server: {
+        type: "hello",
+        protocol: 1
+      }
+    },
+    {
+      client: {
+        type: "req",
+        id: 1,
+        op: "readTextFile",
+        args: [
+          "../escape.txt"
+        ]
+      },
+      server: {
+        type: "res",
+        id: 1,
+        ok: false,
+        error: {
+          kind: "file",
+          code: "permission_denied"
+        }
+      }
+    },
+    {
+      client: {
+        type: "req",
+        id: 2,
+        op: "readTextFile",
+        args: [
+          "inside.txt"
+        ]
+      },
+      server: {
+        type: "res",
+        id: 2,
+        ok: true,
+        value: "safe\n"
+      }
+    }
+  ]
+};
+
+// env-relay/src/testing.ts
+var ENV_RELAY_FIXTURES = [
+  hello_auth_default,
+  read_text_file_default,
+  readonly_write_default,
+  exec_stream_default,
+  exec_cancel_default,
+  jail_escape_default
+];
+function subsetEqual(actual, expected) {
+  if (Array.isArray(expected)) return Array.isArray(actual) && expected.length === actual.length && expected.every((e, i) => subsetEqual(actual[i], e));
+  if (expected !== null && typeof expected === "object") {
+    if (actual === null || typeof actual !== "object") return false;
+    return Object.entries(expected).every(
+      ([key, value]) => subsetEqual(actual[key], value)
+    );
+  }
+  return actual === expected;
+}
+function expectFrame(actual, expected, context) {
+  if (!subsetEqual(actual, expected)) {
+    throw new Error(`${context}: frame mismatch
+  actual:   ${JSON.stringify(actual)}
+  expected: ${JSON.stringify(expected)}`);
+  }
+}
+async function runEnvRelayFixture(fixture, makeEnv, options) {
+  const run = async (steps, label) => {
+    const [clientTransport, serverTransport] = createLinkedTransports();
+    const received = [];
+    serverTransport.onMessage = void 0;
+    serveEnvRelay(makeEnv(), serverTransport, {
+      root: options?.cwd ?? "/",
+      ...fixture.serveOptions?.token !== void 0 ? { token: fixture.serveOptions.token } : {},
+      ...fixture.serveOptions?.readOnly !== void 0 ? { readOnly: fixture.serveOptions.readOnly } : {}
+    });
+    let cursor = 0;
+    const nextFrame = () => new Promise((resolve) => {
+      const poll = () => {
+        if (cursor < received.length) return resolve(received[cursor++]);
+        setTimeout(poll, 1);
+      };
+      clientTransport.onMessage = (frame) => received.push(frame);
+      poll();
+    });
+    for (const [index, step] of steps.entries()) {
+      if (step.client !== void 0) clientTransport.send(step.client);
+      const expected = step.server;
+      if (expected === void 0) continue;
+      if (expected === "async") continue;
+      const frames = Array.isArray(expected) ? expected : [expected];
+      for (const [sub, frame] of frames.entries()) {
+        const actual = await nextFrame();
+        expectFrame(actual, frame, `${fixture.name} ${label} step ${index}.${sub}`);
+      }
+    }
+    clientTransport.close();
+  };
+  await run(fixture.steps, "first-connection");
+  if (fixture.restart && fixture.stepsAfterRestart) await run(fixture.stepsAfterRestart, "after-restart");
+}
+var MemoryExecutionEnv = class {
+  id = "fixture-env";
+  cwd;
+  #files = /* @__PURE__ */ new Map();
+  constructor(options) {
+    this.cwd = options.cwd.replace(/\/+$/, "") || "/";
+    for (const [path, content] of Object.entries(options.files ?? {})) {
+      this.#files.set(this.#abs(path), { content, mtimeMs: 0 });
+    }
+  }
+  #abs(path) {
+    const joined = path.startsWith("/") ? path : `${this.cwd === "/" ? "" : this.cwd}/${path}`;
+    const parts = [];
+    for (const segment of joined.split("/")) {
+      if (segment === "" || segment === ".") continue;
+      if (segment === "..") parts.pop();
+      else parts.push(segment);
+    }
+    return "/" + parts.join("/");
+  }
+  #file(path) {
+    const file = this.#files.get(this.#abs(path));
+    if (!file) return err4(new FileError5("not_found", `no such file: ${path}`, path));
+    return ok4(file);
+  }
+  absolutePath(path, _context) {
+    return Promise.resolve(ok4(this.#abs(path)));
+  }
+  joinPath(parts, _context) {
+    return Promise.resolve(ok4(this.#abs(parts.join("/"))));
+  }
+  canonicalPath(path, context) {
+    return this.absolutePath(path, context);
+  }
+  readTextFile(path, _context) {
+    const file = this.#file(path);
+    return Promise.resolve(file.ok ? ok4(file.value.content) : err4(file.error));
+  }
+  readTextLines(path, _options, context) {
+    return this.readTextFile(path, context).then((result) => {
+      if (!result.ok) return err4(result.error);
+      let lines = result.value.split("\n");
+      if (lines.length > 0 && lines[lines.length - 1] === "") lines = lines.slice(0, -1);
+      return ok4(_options?.maxLines !== void 0 ? lines.slice(0, _options.maxLines) : lines);
+    });
+  }
+  readBinaryFile(path, context) {
+    return this.readTextFile(path, context).then(
+      (result) => result.ok ? ok4(new TextEncoder().encode(result.value)) : err4(result.error)
+    );
+  }
+  writeFile(path, content, _context) {
+    const text = typeof content === "string" ? content : new TextDecoder().decode(content);
+    this.#files.set(this.#abs(path), { content: text, mtimeMs: 0 });
+    return Promise.resolve(ok4(void 0));
+  }
+  appendFile(path, content, context) {
+    const existing = this.#file(path);
+    const base = existing.ok ? existing.value.content : "";
+    return this.writeFile(path, base + content, context);
+  }
+  truncateFile(_path, _size, _context) {
+    return Promise.resolve(err4(new FileError5("not_supported", "truncateFile unsupported in the memory env", _path)));
+  }
+  flushFile(_path, _context) {
+    return Promise.resolve(ok4(void 0));
+  }
+  renameFile(from, to, _context) {
+    const file = this.#file(from);
+    if (!file.ok) return Promise.resolve(err4(file.error));
+    this.#files.set(this.#abs(to), file.value);
+    this.#files.delete(this.#abs(from));
+    return Promise.resolve(ok4(void 0));
+  }
+  fileInfo(path, _context) {
+    const file = this.#file(path);
+    if (!file.ok) return Promise.resolve(err4(file.error));
+    const abs = this.#abs(path);
+    return Promise.resolve(ok4({ name: abs.split("/").pop() ?? abs, path: abs, kind: "file", size: file.value.content.length, mtimeMs: file.value.mtimeMs }));
+  }
+  listDir(_path, _context) {
+    return Promise.resolve(err4(new FileError5("not_supported", "listDir unsupported in the memory env", _path)));
+  }
+  listFiles(_path, _options, _context) {
+    return Promise.resolve(err4(new FileError5("not_supported", "listFiles unsupported in the memory env", _path)));
+  }
+  exists(path, _context) {
+    return Promise.resolve(ok4(this.#files.has(this.#abs(path))));
+  }
+  createDir(_path, _options, _context) {
+    return Promise.resolve(ok4(void 0));
+  }
+  remove(path, _options, _context) {
+    this.#files.delete(this.#abs(path));
+    return Promise.resolve(ok4(void 0));
+  }
+  createTempDir(_prefix, _context) {
+    return Promise.resolve(err4(new FileError5("not_supported", "temp dirs unsupported in the memory env")));
+  }
+  createTempFile(_options, _context) {
+    return Promise.resolve(err4(new FileError5("not_supported", "temp files unsupported in the memory env")));
+  }
+  watch(_targets, _onChange, _context) {
+    return Promise.resolve(err4(new FileError5("not_supported", "watch unsupported in the memory env")));
+  }
+  cleanup(_context) {
+    return Promise.resolve();
+  }
+  openBinaryReader(path) {
+    return Promise.resolve(err4(new FileError5("not_supported", "readers unsupported in the memory env", path)));
+  }
+  openTextLineReader(path) {
+    return Promise.resolve(err4(new FileError5("not_supported", "readers unsupported in the memory env", path)));
+  }
+  openDirReader(path) {
+    return Promise.resolve(err4(new FileError5("not_supported", "readers unsupported in the memory env", path)));
+  }
+  exec(command, options, context) {
+    const text = Array.isArray(command) ? command.join(" ") : String(command);
+    if (/sleep/.test(text)) {
+      return new Promise((resolve) => {
+        const signal = context.abortSignal;
+        const aborted = () => resolve(err4(new ExecutionError4("aborted", "aborted")));
+        if (signal?.aborted) return aborted();
+        signal?.addEventListener("abort", aborted, { once: true });
+      });
+    }
+    const printf = /^sh -c "?printf ([^"]*?)"?$/.exec(text) ?? /^printf (.*)$/.exec(text);
+    const out = printf ? printf[1] : "";
+    options?.onOutput?.(out, context, { stream: "stdout" });
+    return Promise.resolve(ok4({ exitCode: 0 }));
+  }
+};
 export {
+  ENV_RELAY_FIXTURES,
   FallbackExecutionEnv,
+  MemoryExecutionEnv,
   RELAY_PROTOCOL_VERSION,
   RelayConnectionError,
   RelayedExecutionEnv,
   connectWebSocketRelay,
   createLinkedTransports,
+  runEnvRelayFixture,
   webSocketTransport
 };

@@ -29,8 +29,25 @@ import {
 	type ShellExecResult,
 } from "@earendil-works/pi-durable/env";
 import type { Context } from "@earendil-works/chord/context";
-import { serveEnvRelay, type ServeEnvRelayOptions } from "./serve.ts";
-import { createLinkedTransports, type RelayTransport } from "./transport.ts";
+import { serveEnvRelay } from "./serve.ts";
+import { createLinkedTransports } from "./transport.ts";
+import helloAuth from "../fixtures/hello-auth.json" with { type: "json" };
+import readTextFile from "../fixtures/read-text-file.json" with { type: "json" };
+import readonlyWrite from "../fixtures/readonly-write.json" with { type: "json" };
+import execStream from "../fixtures/exec-stream.json" with { type: "json" };
+import execCancel from "../fixtures/exec-cancel.json" with { type: "json" };
+import jailEscape from "../fixtures/jail-escape.json" with { type: "json" };
+
+/** The conformance corpus, bundled: every implementation runs the same
+ *  fixtures (TS here, the gkqa Rust serve reads the same JSON from disk). */
+export const ENV_RELAY_FIXTURES: EnvRelayFixture[] = [
+	helloAuth as EnvRelayFixture,
+	readTextFile as EnvRelayFixture,
+	readonlyWrite as EnvRelayFixture,
+	execStream as EnvRelayFixture,
+	execCancel as EnvRelayFixture,
+	jailEscape as EnvRelayFixture,
+];
 
 export interface EnvRelayFixture {
 	name: string;
@@ -132,8 +149,15 @@ export class MemoryExecutionEnv implements ExecutionEnv {
 	}
 
 	#abs(path: string): string {
-		if (path.startsWith("/")) return path;
-		return `${this.cwd === "/" ? "" : this.cwd}/${path}`;
+		const joined = path.startsWith("/") ? path : `${this.cwd === "/" ? "" : this.cwd}/${path}`;
+		// Resolve . and .. so the relay jail check sees the true target.
+		const parts: string[] = [];
+		for (const segment of joined.split("/")) {
+			if (segment === "" || segment === ".") continue;
+			if (segment === "..") parts.pop();
+			else parts.push(segment);
+		}
+		return "/" + parts.join("/");
 	}
 
 	#file(path: string): Result<MemFile, FileError> {
@@ -250,7 +274,7 @@ export class MemoryExecutionEnv implements ExecutionEnv {
 				signal?.addEventListener("abort", aborted, { once: true });
 			});
 		}
-		const printf = /^sh -c "printf ([^"]*)"$/.exec(text) ?? /^printf (.*)$/.exec(text);
+		const printf = /^sh -c "?printf ([^"]*?)"?$/.exec(text) ?? /^printf (.*)$/.exec(text);
 		const out = printf ? printf[1]! : "";
 		options?.onOutput?.(out, context, { stream: "stdout" } as never);
 		return Promise.resolve(ok({ exitCode: 0 }));
