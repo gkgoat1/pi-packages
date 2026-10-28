@@ -1,5 +1,3 @@
-import { createRequire as __createRequire } from 'node:module';const require = __createRequire(import.meta.url);
-
 // extensions/gondolin/durable.ts
 import { posix } from "node:path";
 import { defineExtension, section } from "@earendil-works/pi-durable";

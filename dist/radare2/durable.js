@@ -1,5 +1,3 @@
-import { createRequire as __createRequire } from 'node:module';const require = __createRequire(import.meta.url);
-
 // extensions/radare2/durable.ts
 import { defineExtension, defineTool } from "@earendil-works/pi-durable";
 import { Type } from "@earendil-works/pi-ai";

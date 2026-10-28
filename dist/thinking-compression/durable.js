@@ -1,5 +1,3 @@
-import { createRequire as __createRequire } from 'node:module';const require = __createRequire(import.meta.url);
-
 // extensions/thinking-compression/durable.ts
 import { createHash } from "node:crypto";
 import { defineExtension, GenerationTask, hook } from "@earendil-works/pi-durable";

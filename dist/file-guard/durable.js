@@ -1,5 +1,3 @@
-import { createRequire as __createRequire } from 'node:module';const require = __createRequire(import.meta.url);
-
 // extensions/file-guard/durable.ts
 import { AgentDoc, defineExtension, hook, section, ToolTask } from "@earendil-works/pi-durable";
 

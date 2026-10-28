@@ -1,5 +1,3 @@
-import { createRequire as __createRequire } from 'node:module';const require = __createRequire(import.meta.url);
-
 // extensions/tool-output-limit/durable.ts
 import { defineExtension, wrapTool } from "@earendil-works/pi-durable";
 import { createBashTool, createReadTool } from "@earendil-works/pi-durable/tools";
