@@ -75,14 +75,51 @@
 	},
 	"exports": {
 		"./package.json": "./package.json",
-		"./file-guard/durable": "./dist/file-guard/durable.js",
-		"./gondolin/durable": "./dist/gondolin/durable.js",
-		"./radare2/durable": "./dist/radare2/durable.js",
-		"./thinking-compression/durable": "./dist/thinking-compression/durable.js",
-		"./tool-output-limit/durable": "./dist/tool-output-limit/durable.js",
-		"./workers/durable": "./dist/workers/durable.js",
-		"./classifier-hooks/durable": "./dist/classifier-hooks/durable.js",
-		"./context-files/durable": "./dist/context-files/durable.js",
+		"./file-guard/durable": {
+			"types": "./dist/file-guard/durable.d.ts",
+			"import": "./dist/file-guard/durable.js",
+			"default": "./dist/file-guard/durable.js"
+		},
+		"./gondolin/durable": {
+			"types": "./dist/gondolin/durable.d.ts",
+			"import": "./dist/gondolin/durable.js",
+			"default": "./dist/gondolin/durable.js"
+		},
+		"./radare2/durable": {
+			"types": "./dist/radare2/durable.d.ts",
+			"import": "./dist/radare2/durable.js",
+			"default": "./dist/radare2/durable.js"
+		},
+		"./thinking-compression/durable": {
+			"types": "./dist/thinking-compression/durable.d.ts",
+			"import": "./dist/thinking-compression/durable.js",
+			"default": "./dist/thinking-compression/durable.js"
+		},
+		"./tool-output-limit/durable": {
+			"types": "./dist/tool-output-limit/durable.d.ts",
+			"import": "./dist/tool-output-limit/durable.js",
+			"default": "./dist/tool-output-limit/durable.js"
+		},
+		"./workers/durable": {
+			"types": "./dist/workers/durable.d.ts",
+			"import": "./dist/workers/durable.js",
+			"default": "./dist/workers/durable.js"
+		},
+		"./classifier-hooks/durable": {
+			"types": "./dist/classifier-hooks/durable.d.ts",
+			"import": "./dist/classifier-hooks/durable.js",
+			"default": "./dist/classifier-hooks/durable.js"
+		},
+		"./context-files/durable": {
+			"types": "./dist/context-files/durable.d.ts",
+			"import": "./dist/context-files/durable.js",
+			"default": "./dist/context-files/durable.js"
+		},
+		"./cloud-agent/durable": {
+			"types": "./dist/cloud-agent/durable.d.ts",
+			"import": "./dist/cloud-agent/durable.js",
+			"default": "./dist/cloud-agent/durable.js"
+		},
 		"./env-relay": "./dist/env-relay/index.js",
 		"./env-relay/node": "./dist/env-relay/node.js"
 	},

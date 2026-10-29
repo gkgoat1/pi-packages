@@ -10,6 +10,7 @@
 import * as esbuild from "esbuild";
 import { readdir, rm, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -196,4 +197,14 @@ const r2SkillSrc = join(root, "skills", "radare2");
 if (existsSync2(r2SkillSrc)) {
 	cpSync(r2SkillSrc, join(outDir, "radare2", "skills", "radare2"), { recursive: true });
 	console.log("  dist/radare2/skills/radare2 (skill)");
+}
+
+// Emit TypeScript declarations for the durable entrypoints (extensions/*/
+// durable.ts → dist/<name>/durable.d.ts) so consumers get real types instead
+// of the structural-cast workaround. Durable hosts resolve these via the
+// exports map's `types` condition.
+const dts = spawnSync(process.execPath, [join(root, "node_modules/typescript/bin/tsc"), "-p", "tsconfig.dts.json"], { stdio: "inherit" });
+if (dts.status !== 0) {
+	console.error("durable .d.ts emission failed");
+	process.exit(dts.status ?? 1);
 }
