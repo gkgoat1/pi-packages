@@ -82,6 +82,7 @@
 		"./tool-output-limit/durable": "./dist/tool-output-limit/durable.js",
 		"./workers/durable": "./dist/workers/durable.js",
 		"./classifier-hooks/durable": "./dist/classifier-hooks/durable.js",
+		"./context-files/durable": "./dist/context-files/durable.js",
 		"./env-relay": "./dist/env-relay/index.js",
 		"./env-relay/node": "./dist/env-relay/node.js"
 	},
