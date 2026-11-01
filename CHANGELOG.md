@@ -28,6 +28,15 @@ pi-durable support across the package, plus the new durable-only env relay.
   namespace-honest id switching), WebSocket and in-memory transports. A
   Cloudflare Worker + Durable Object host example lives in
   `examples/env-relay-worker/`.
+- **Toolchain: esbuild removed.** Extension bundles (`dist/<name>/index.js`)
+  are now built with **rolldown**; the published libraries (all
+  `*/durable` subpaths and `env-relay`/`env-relay/node`) are built with
+  **zshy** — unbundled, typechecked `tsc` output with per-file `.d.ts`.
+  Public exports subpaths are unchanged; the durable libraries' internal
+  targets moved from `dist/<name>/durable.js` to
+  `dist/extensions/<name>/durable.js` (zshy preserves repo-root-relative
+  source structure), and `env-relay` subpaths now expose `types`
+  conditions. `tsconfig.dts.json` is gone — zshy owns declaration emission.
 
 ## 0.3.0 — 2026-10-26
 

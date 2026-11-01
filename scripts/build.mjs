@@ -1,13 +1,20 @@
 /**
- * Bundle every Pi extension in this package into ./dist/<name>/index.js.
+ * Build script (esbuild-free toolchain):
  *
- * Each bundle is a self-contained ES module. Non-Pi dependencies
- * (typebox and its transitive deps) are inlined
- * so the extensions load even when this package's node_modules is cleared.
- * Pi-provided packages (@earendil-works/*) and Node builtins stay external:
- * Pi resolves them at runtime via jiti aliases and the host install.
+ * 1. Library entrypoints — extensions/*\/durable.ts and env-relay/{index,node}.ts —
+ *    are compiled by zshy (tsc-powered, unbundled, typechecked) into
+ *    dist/extensions/<name>/durable.js + dist/env-relay/*.js with .d.ts files.
+ *    Source structure is preserved; Pi-provided packages stay as imports and are
+ *    resolved by the consumer (all are peerDependencies).
+ *
+ * 2. Extension entrypoints — extensions/*\/index.ts — are bundled by rolldown
+ *    into self-contained ESM files at dist/<name>/index.js. Non-Pi dependencies
+ *    (typebox and its transitive deps) are inlined so the extensions load even
+ *    when this package's node_modules is cleared. Pi-provided packages
+ *    (@earendil-works/*) and Node builtins stay external: Pi resolves them at
+ *    runtime via jiti aliases and the host install.
  */
-import * as esbuild from "esbuild";
+import { build } from "rolldown";
 import { readdir, rm, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -24,7 +31,8 @@ const outDir = join(root, "dist");
  * - @earendil-works/gondolin resolves from the installed package's own
  *   node_modules at runtime. It must stay external: bundling would break its
  *   package-relative asset resolution and its vendored Node internals.
- * - node:* are always available from the Node runtime.
+ * - node:* are always available from the Node runtime (also implicit with
+ *   platform: "node", but listed so the intent survives a platform change).
  */
 const external = [
 	"@earendil-works/pi-coding-agent",
@@ -73,24 +81,10 @@ const external = [
 ];
 
 const entryPoints = [];
-const durableEntryPoints = [];
 for (const name of await readdir(extensionsDir)) {
 	const entry = join(extensionsDir, name, "index.ts");
-	if (existsSync(entry)) entryPoints.push(entry);
-	// Optional pi-durable entrypoint: dist/<name>/durable.js, a library module
-	// (not a pi-coding-agent extension) for durable Harness registries. Built
-	// WITHOUT the createRequire banner below: durable hosts include Cloudflare
-	// workerd, where import.meta.url is not a file URL and the banner's eager
-	// createRequire(import.meta.url) throws at module init. Durable bundles
-	// inline no CJS dependencies, so the shim is dead weight there.
-	const durableEntry = join(extensionsDir, name, "durable.ts");
-	if (existsSync(durableEntry)) durableEntryPoints.push(durableEntry);
+	if (existsSync(entry)) entryPoints.push({ name, entry });
 }
-
-// The env relay is a durable-only library (no pi-coding-agent extension):
-// env-relay/index.ts → dist/env-relay/index.js, env-relay/node.ts → dist/env-relay/node.js.
-const envRelayDir = join(root, "env-relay");
-const envRelayEntries = ["index.ts", "node.ts"].map((entry) => join(envRelayDir, entry)).filter(existsSync);
 
 if (entryPoints.length === 0) {
 	console.error("No extension entry points found under extensions/*");
@@ -100,82 +94,63 @@ if (entryPoints.length === 0) {
 await rm(outDir, { recursive: true, force: true });
 await mkdir(outDir, { recursive: true });
 
-const result = await esbuild.build({
-	entryPoints,
-	bundle: true,
-	format: "esm",
-	platform: "node",
-	target: "es2022",
-	outbase: extensionsDir,
-	outdir: outDir,
-	external,
-	sourcemap: false,
-	sourcesContent: false,
-	logLevel: "info",
-	metafile: true,
-	// Provide a CJS `require` for any bundled dependency that still uses it
-	// (e.g. ajv's codegen emits `require("...")` strings). ESM-only otherwise.
-	// Pi loads bundled ESM through jiti; extension sources use `import.meta.url`
-	// (not `__filename`, which is undefined in this ESM context) when they need
-	// their own installed path — e.g. Workers passing its bundle to child Pi
-	// processes and radare2 locating its Seatbelt profile next to the bundle.
-	banner: {
-		js: [
-			"import { createRequire as __createRequire } from 'node:module';",
-			"const require = __createRequire(import.meta.url);",
-		].join(""),
-	},
+// 1. Libraries first: zshy cleans dist/ on startup, so it must run before
+// rolldown writes the extension bundles. zshy compiles the entrypoints listed
+// in package.json#/zshy/exports (and everything reachable from them) with tsc,
+// emitting .js + .d.ts per source file. New durable/env-relay entrypoints must
+// be added to that map.
+const zshy = spawnSync(process.execPath, [join(root, "node_modules/zshy/dist/index.cjs"), "--project", join(root, "tsconfig.extensions.json")], {
+	stdio: "inherit",
+	cwd: root,
 });
-
-if (durableEntryPoints.length > 0) {
-	const durableResult = await esbuild.build({
-		entryPoints: durableEntryPoints,
-		bundle: true,
-		format: "esm",
-		platform: "neutral",
-		target: "es2022",
-		outbase: extensionsDir,
-		outdir: outDir,
-		external,
-		sourcemap: false,
-		sourcesContent: false,
-		logLevel: "info",
-		metafile: true,
-	});
-	for (const [out, info] of Object.entries(durableResult.metafile.outputs).sort((a, b) => a[0].localeCompare(b[0]))) {
-		const rel = out.replace(/^(.*?\/dist\/)/, "dist/");
-		console.log(`  ${rel}  ${Math.round(info.bytes / 1024)}KB (durable, no require banner)`);
-	}
+if (zshy.status !== 0) {
+	console.error("zshy library build failed");
+	process.exit(zshy.status ?? 1);
 }
 
-const entries = Object.entries(result.metafile.outputs).sort((a, b) => a[0].localeCompare(b[0]));
+// 2. Extension bundles: one rolldown build per extension so each
+// dist/<name>/index.js is fully self-contained (no shared chunks between
+// extensions). Pi loads bundled ESM through jiti; extension sources use
+// `import.meta.url` (not `__filename`, which is undefined in this ESM context)
+// when they need their own installed path — e.g. Workers passing its bundle to
+// child Pi processes and radare2 locating its Seatbelt profile next to the
+// bundle.
+//
+// The banner provides a CJS `require` for any bundled dependency that still
+// uses it (e.g. ajv's codegen emits `require("...")` strings). ESM-only
+// otherwise. Extension bundles never run in durable hosts, so the eager
+// createRequire(import.meta.url) is safe here (import.meta.url is a file URL).
+const REQUIRE_BANNER = [
+	"import { createRequire as __createRequire } from 'node:module';",
+	"const require = __createRequire(import.meta.url);",
+].join("");
+
+const outputs = await build(
+	entryPoints.map(({ name, entry }) => ({
+		input: entry,
+		cwd: root,
+		platform: "node",
+		external,
+		resolve: {
+			// Sources import with explicit .ts extensions.
+			extensions: [".ts", ".tsx", ".mts", ".mjs", ".js", ".cjs", ".json"],
+		},
+		output: {
+			dir: join(outDir, name),
+			entryFileNames: "index.js",
+			format: "esm",
+			banner: REQUIRE_BANNER,
+			sourcemap: false,
+		},
+		logLevel: "warn",
+	})),
+);
+
 console.log("\nbundled extensions:");
-for (const [out, info] of entries) {
-	const rel = out.replace(/^(.*?\/dist\/)/, "dist/");
-	console.log(`  ${rel}  ${Math.round(info.bytes / 1024)}KB`);
-}
-
-if (envRelayEntries.length > 0) {
-	// The relay client runs in Workers/browsers too, so its bundle must not
-	// capture Node builtins; the node.ts entry may.
-	const relayResult = await esbuild.build({
-		entryPoints: envRelayEntries,
-		bundle: true,
-		format: "esm",
-		platform: "neutral",
-		target: "es2022",
-		outbase: envRelayDir,
-		outdir: join(outDir, "env-relay"),
-		external,
-		sourcemap: false,
-		sourcesContent: false,
-		logLevel: "info",
-		metafile: true,
-	});
-	console.log("\nbundled env relay:");
-	for (const [out, info] of Object.entries(relayResult.metafile.outputs).sort((a, b) => a[0].localeCompare(b[0]))) {
-		const rel = out.replace(/^(.*?\/dist\/)/, "dist/");
-		console.log(`  ${rel}  ${Math.round(info.bytes / 1024)}KB`);
+for (const [i, out] of outputs.entries()) {
+	for (const chunk of out.output) {
+		if (chunk.type !== "chunk") continue;
+		console.log(`  dist/${entryPoints[i].name}/${chunk.fileName}  ${Math.round(chunk.code.length / 1024)}KB`);
 	}
 }
 
@@ -186,25 +161,15 @@ if (envRelayEntries.length > 0) {
  * - skills/radare2/** → dist/radare2/skills/radare2/** (registered via the
  *   `pi.skills` entry in package.json).
  */
-import { cpSync, existsSync as existsSync2 } from "node:fs";
+import { cpSync } from "node:fs";
 
 const r2ProfileSrc = join(extensionsDir, "radare2", "src", "sandbox", "radare2.sb");
-if (existsSync2(r2ProfileSrc)) {
+if (existsSync(r2ProfileSrc)) {
 	cpSync(r2ProfileSrc, join(outDir, "radare2", "radare2.sb"));
 	console.log("  dist/radare2/radare2.sb (seatbelt profile)");
 }
 const r2SkillSrc = join(root, "skills", "radare2");
-if (existsSync2(r2SkillSrc)) {
+if (existsSync(r2SkillSrc)) {
 	cpSync(r2SkillSrc, join(outDir, "radare2", "skills", "radare2"), { recursive: true });
 	console.log("  dist/radare2/skills/radare2 (skill)");
-}
-
-// Emit TypeScript declarations for the durable entrypoints (extensions/*/
-// durable.ts → dist/<name>/durable.d.ts) so consumers get real types instead
-// of the structural-cast workaround. Durable hosts resolve these via the
-// exports map's `types` condition.
-const dts = spawnSync(process.execPath, [join(root, "node_modules/typescript/bin/tsc"), "-p", "tsconfig.dts.json"], { stdio: "inherit" });
-if (dts.status !== 0) {
-	console.error("durable .d.ts emission failed");
-	process.exit(dts.status ?? 1);
 }

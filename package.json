@@ -53,9 +53,10 @@
 		"@earendil-works/pi-coding-agent": "^1.4.0",
 		"@earendil-works/pi-durable": "^1.4.0",
 		"@earendil-works/pi-tui": "^1.4.0",
-		"esbuild": "^0.28.0",
+		"rolldown": "^1.2.16",
 		"tsx": "^4.19.4",
-		"typescript": "^5.7.3"
+		"typescript": "^5.7.3",
+		"zshy": "^0.8.1"
 	},
 	"peerDependencies": {
 		"@earendil-works/chord": "*",
@@ -76,52 +77,60 @@
 	"exports": {
 		"./package.json": "./package.json",
 		"./file-guard/durable": {
-			"types": "./dist/file-guard/durable.d.ts",
-			"import": "./dist/file-guard/durable.js",
-			"default": "./dist/file-guard/durable.js"
+			"types": "./dist/extensions/file-guard/durable.d.ts",
+			"import": "./dist/extensions/file-guard/durable.js",
+			"default": "./dist/extensions/file-guard/durable.js"
 		},
 		"./gondolin/durable": {
-			"types": "./dist/gondolin/durable.d.ts",
-			"import": "./dist/gondolin/durable.js",
-			"default": "./dist/gondolin/durable.js"
+			"types": "./dist/extensions/gondolin/durable.d.ts",
+			"import": "./dist/extensions/gondolin/durable.js",
+			"default": "./dist/extensions/gondolin/durable.js"
 		},
 		"./radare2/durable": {
-			"types": "./dist/radare2/durable.d.ts",
-			"import": "./dist/radare2/durable.js",
-			"default": "./dist/radare2/durable.js"
+			"types": "./dist/extensions/radare2/durable.d.ts",
+			"import": "./dist/extensions/radare2/durable.js",
+			"default": "./dist/extensions/radare2/durable.js"
 		},
 		"./thinking-compression/durable": {
-			"types": "./dist/thinking-compression/durable.d.ts",
-			"import": "./dist/thinking-compression/durable.js",
-			"default": "./dist/thinking-compression/durable.js"
+			"types": "./dist/extensions/thinking-compression/durable.d.ts",
+			"import": "./dist/extensions/thinking-compression/durable.js",
+			"default": "./dist/extensions/thinking-compression/durable.js"
 		},
 		"./tool-output-limit/durable": {
-			"types": "./dist/tool-output-limit/durable.d.ts",
-			"import": "./dist/tool-output-limit/durable.js",
-			"default": "./dist/tool-output-limit/durable.js"
+			"types": "./dist/extensions/tool-output-limit/durable.d.ts",
+			"import": "./dist/extensions/tool-output-limit/durable.js",
+			"default": "./dist/extensions/tool-output-limit/durable.js"
 		},
 		"./workers/durable": {
-			"types": "./dist/workers/durable.d.ts",
-			"import": "./dist/workers/durable.js",
-			"default": "./dist/workers/durable.js"
+			"types": "./dist/extensions/workers/durable.d.ts",
+			"import": "./dist/extensions/workers/durable.js",
+			"default": "./dist/extensions/workers/durable.js"
 		},
 		"./classifier-hooks/durable": {
-			"types": "./dist/classifier-hooks/durable.d.ts",
-			"import": "./dist/classifier-hooks/durable.js",
-			"default": "./dist/classifier-hooks/durable.js"
+			"types": "./dist/extensions/classifier-hooks/durable.d.ts",
+			"import": "./dist/extensions/classifier-hooks/durable.js",
+			"default": "./dist/extensions/classifier-hooks/durable.js"
 		},
 		"./context-files/durable": {
-			"types": "./dist/context-files/durable.d.ts",
-			"import": "./dist/context-files/durable.js",
-			"default": "./dist/context-files/durable.js"
+			"types": "./dist/extensions/context-files/durable.d.ts",
+			"import": "./dist/extensions/context-files/durable.js",
+			"default": "./dist/extensions/context-files/durable.js"
 		},
 		"./cloud-agent/durable": {
-			"types": "./dist/cloud-agent/durable.d.ts",
-			"import": "./dist/cloud-agent/durable.js",
-			"default": "./dist/cloud-agent/durable.js"
+			"types": "./dist/extensions/cloud-agent/durable.d.ts",
+			"import": "./dist/extensions/cloud-agent/durable.js",
+			"default": "./dist/extensions/cloud-agent/durable.js"
 		},
-		"./env-relay": "./dist/env-relay/index.js",
-		"./env-relay/node": "./dist/env-relay/node.js"
+		"./env-relay": {
+			"types": "./dist/env-relay/index.d.ts",
+			"import": "./dist/env-relay/index.js",
+			"default": "./dist/env-relay/index.js"
+		},
+		"./env-relay/node": {
+			"types": "./dist/env-relay/node.d.ts",
+			"import": "./dist/env-relay/node.js",
+			"default": "./dist/env-relay/node.js"
+		}
 	},
 	"pi": {
 		"extensions": [
@@ -138,5 +147,22 @@
 	},
 	"dependencies": {
 		"@earendil-works/gondolin": "^0.12.0"
+	},
+	"zshy": {
+		"exports": {
+			"./file-guard/durable": "./extensions/file-guard/durable.ts",
+			"./gondolin/durable": "./extensions/gondolin/durable.ts",
+			"./radare2/durable": "./extensions/radare2/durable.ts",
+			"./thinking-compression/durable": "./extensions/thinking-compression/durable.ts",
+			"./tool-output-limit/durable": "./extensions/tool-output-limit/durable.ts",
+			"./workers/durable": "./extensions/workers/durable.ts",
+			"./classifier-hooks/durable": "./extensions/classifier-hooks/durable.ts",
+			"./context-files/durable": "./extensions/context-files/durable.ts",
+			"./cloud-agent/durable": "./extensions/cloud-agent/durable.ts",
+			"./env-relay": "./env-relay/index.ts",
+			"./env-relay/node": "./env-relay/node.ts"
+		},
+		"cjs": false,
+		"noEdit": true
 	}
 }
