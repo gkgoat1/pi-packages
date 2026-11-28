@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { compile } from "../src/core/summarize.ts";
 import { formatSummary, RECALL_NOTE } from "../src/core/format.ts";
+import type { Message } from "@earendil-works/pi-ai";
 
 // Minimal pi-ai-shaped messages (the compiler only reads role/content/timestamp).
-function user(text: string, timestamp = 1730000000000) {
-	return { role: "user", content: [{ type: "text", text }], timestamp };
+function user(text: string, timestamp = 1730000000000): Message {
+	return { role: "user", content: [{ type: "text", text }], timestamp } as Message;
 }
-function assistant(text: string, timestamp = 1730000001000) {
-	return { role: "assistant", content: [{ type: "text", text }], timestamp };
+function assistant(text: string, timestamp = 1730000001000): Message {
+	return { role: "assistant", content: [{ type: "text", text }], timestamp } as Message;
 }
 
 test("compile produces a deterministic structural summary, no model call", () => {
