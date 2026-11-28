@@ -31,9 +31,9 @@ import {
 	type TextLine,
 	type WatchTarget,
 	type FileWatcher,
-	type WatchChange,
+	type FileChange,
 } from "@earendil-works/pi-durable/env";
-import type { Context } from "@earendil-works/chord";
+import type { Context } from "@earendil-works/chord/context";
 import type { VM } from "@earendil-works/gondolin";
 import { buildSandboxPromptAddendum } from "./src/ops.ts";
 import type { GondolinConfig } from "./src/config.ts";
@@ -275,7 +275,7 @@ export class GondolinExecutionEnv implements ExecutionEnv {
 
 	async watch(
 		_targets: readonly WatchTarget[],
-		_onChange: (change: WatchChange) => void,
+		_onChange: (change: FileChange) => void,
 		_context: Context,
 	): Promise<Result<FileWatcher, FileError>> {
 		return err(new FileError("not_supported", "GondolinExecutionEnv does not watch files; watch the host mounts instead"));

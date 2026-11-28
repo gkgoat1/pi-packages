@@ -14,8 +14,8 @@
  */
 
 import { defineExtension, defineTool, type ConversationId, type Extension, type ToolExecutionApi } from "@earendil-works/pi-durable";
-import { Type } from "@earendil-works/pi-ai";
-import type { Context } from "@earendil-works/chord";
+import { Type } from "typebox";
+import type { Context } from "@earendil-works/chord/context";
 
 const AGENT_NAME = /^[a-z0-9-]{1,64}$/;
 const DEPTH_PREFIX = "interobject-depth:";

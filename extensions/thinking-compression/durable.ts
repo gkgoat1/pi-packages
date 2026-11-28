@@ -15,7 +15,7 @@
 
 import { createHash } from "node:crypto";
 import { defineExtension, GenerationTask, hook, type HookApi } from "@earendil-works/pi-durable";
-import type { Context } from "@earendil-works/chord";
+import type { Context } from "@earendil-works/chord/context";
 import type { AssistantMessage, Message, Model } from "@earendil-works/pi-ai";
 import { COMPRESSOR_INSTRUCTIONS, type ThinkingCompressionConfig } from "./src/config-core.ts";
 import { candidateFromMessage, isConfiguredSource } from "./src/eligibility.ts";

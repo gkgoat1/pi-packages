@@ -48,11 +48,11 @@
 		"test:pi": "npm run build && node --test test/workers-bundle.test.mjs test/gondolin-bundle.test.mjs test/radare2-bundle.test.mjs"
 	},
 	"devDependencies": {
-		"@earendil-works/chord": "^1.4.0",
-		"@earendil-works/pi-ai": "^1.4.0",
-		"@earendil-works/pi-coding-agent": "^1.4.0",
-		"@earendil-works/pi-durable": "^1.4.0",
-		"@earendil-works/pi-tui": "^1.4.0",
+		"@earendil-works/chord": "^1.7.0",
+		"@earendil-works/pi-ai": "^1.7.0",
+		"@earendil-works/pi-coding-agent": "^1.7.0",
+		"@earendil-works/pi-durable": "^1.7.0",
+		"@earendil-works/pi-tui": "^1.7.0",
 		"rolldown": "^1.2.16",
 		"tsx": "^4.19.4",
 		"typescript": "^5.7.3",

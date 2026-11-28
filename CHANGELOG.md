@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 — unreleased (reusing the unpublished in-dev version; 0.4.0 was never published to npm)
+
+Pi 1.7 host line migration (see docs/pi-1.7-migration-audit.md).
+
+- **Breaking (host-driven)**: `@earendil-works/*` devDeps bumped 1.4.0 → 1.7.0;
+  `Type` now imported from `typebox` (pi-ai dropped its re-export); `Context`
+  imported from `@earendil-works/chord/context`; pi-durable env `WatchChange`
+  renamed to the discriminated `FileChange` union. No semantic changes; all
+  durable/extension surfaces survived unchanged.
+- dist/ rebuilt under the rolldown + zshy layout (durable libraries now emit to
+  `dist/extensions/<name>/` with `.d.ts`).
+
 ## 0.4.0 — 2026-10-27
 
 pi-durable support across the package, plus the new durable-only env relay.

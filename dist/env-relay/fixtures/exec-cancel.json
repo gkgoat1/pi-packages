@@ -1,0 +1,47 @@
+{
+	"name": "cancel: an in-flight exec resolves aborted",
+	"files": {},
+	"steps": [
+		{
+			"client": {
+				"type": "hello",
+				"protocol": 1
+			},
+			"server": {
+				"type": "hello",
+				"protocol": 1
+			}
+		},
+		{
+			"client": {
+				"type": "req",
+				"id": 1,
+				"op": "exec",
+				"args": [
+					[
+						"sh",
+						"-c",
+						"sleep 30"
+					],
+					{}
+				]
+			},
+			"server": "async"
+		},
+		{
+			"client": {
+				"type": "cancel",
+				"id": 1
+			},
+			"server": {
+				"type": "res",
+				"id": 1,
+				"ok": false,
+				"error": {
+					"kind": "exec",
+					"code": "aborted"
+				}
+			}
+		}
+	]
+}

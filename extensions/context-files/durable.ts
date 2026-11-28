@@ -15,7 +15,7 @@
  */
 
 import { defineExtension, section } from "@earendil-works/pi-durable";
-import type { Context } from "@earendil-works/chord";
+import type { Context } from "@earendil-works/chord/context";
 
 /** The slice of an ExecutionEnv the context loader needs. */
 export interface ContextEnv {

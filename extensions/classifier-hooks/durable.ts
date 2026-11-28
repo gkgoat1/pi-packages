@@ -27,7 +27,7 @@
  */
 
 import { defineExtension, hook, section, ToolTask, type ConversationId, type HookApi, type JsonObject } from "@earendil-works/pi-durable";
-import type { Context } from "@earendil-works/chord";
+import type { Context } from "@earendil-works/chord/context";
 
 /** What the classifier is shown. Deliberately never includes argument values. */
 export interface ClassifierToolDeclaration {

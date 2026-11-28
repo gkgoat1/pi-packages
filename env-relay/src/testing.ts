@@ -243,7 +243,7 @@ export class MemoryExecutionEnv implements ExecutionEnv {
 	createTempFile(_options: { prefix?: string; suffix?: string } | undefined, _context: Context): Promise<Result<string, FileError>> {
 		return Promise.resolve(err(new FileError("not_supported", "temp files unsupported in the memory env")));
 	}
-	watch(_targets: readonly import("@earendil-works/pi-durable/env").WatchTarget[], _onChange: (change: import("@earendil-works/pi-durable/env").WatchChange) => void, _context: Context): Promise<Result<import("@earendil-works/pi-durable/env").FileWatcher, FileError>> {
+	watch(_targets: readonly import("@earendil-works/pi-durable/env").WatchTarget[], _onChange: (change: import("@earendil-works/pi-durable/env").FileChange) => void, _context: Context): Promise<Result<import("@earendil-works/pi-durable/env").FileWatcher, FileError>> {
 		return Promise.resolve(err(new FileError("not_supported", "watch unsupported in the memory env")));
 	}
 	cleanup(_context: Context): Promise<void> {

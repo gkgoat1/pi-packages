@@ -1,0 +1,63 @@
+{
+	"name": "readOnly serve: write and exec are permission_denied",
+	"files": {},
+	"serveOptions": {
+		"readOnly": true
+	},
+	"steps": [
+		{
+			"client": {
+				"type": "hello",
+				"protocol": 1
+			},
+			"server": {
+				"type": "hello",
+				"protocol": 1
+			}
+		},
+		{
+			"client": {
+				"type": "req",
+				"id": 1,
+				"op": "writeFile",
+				"args": [
+					"new.txt",
+					"data"
+				]
+			},
+			"server": {
+				"type": "res",
+				"id": 1,
+				"ok": false,
+				"error": {
+					"kind": "file",
+					"code": "permission_denied"
+				}
+			}
+		},
+		{
+			"client": {
+				"type": "req",
+				"id": 2,
+				"op": "exec",
+				"args": [
+					[
+						"sh",
+						"-c",
+						"printf hi"
+					],
+					{}
+				]
+			},
+			"server": {
+				"type": "res",
+				"id": 2,
+				"ok": false,
+				"error": {
+					"kind": "file",
+					"code": "permission_denied"
+				}
+			}
+		}
+	]
+}

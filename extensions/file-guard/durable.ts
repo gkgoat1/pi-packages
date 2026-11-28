@@ -13,7 +13,7 @@
  */
 
 import { AgentDoc, defineExtension, hook, section, ToolTask, type ConversationId, type HookApi } from "@earendil-works/pi-durable";
-import type { Context } from "@earendil-works/chord";
+import type { Context } from "@earendil-works/chord/context";
 import { extractToolPaths } from "./src/extract-paths.ts";
 import { globMatch } from "./src/paths-pure.ts";
 

@@ -1,0 +1,53 @@
+{
+	"name": "jail: a path outside the root is permission_denied",
+	"files": {
+		"inside.txt": "safe\n"
+	},
+	"steps": [
+		{
+			"client": {
+				"type": "hello",
+				"protocol": 1
+			},
+			"server": {
+				"type": "hello",
+				"protocol": 1
+			}
+		},
+		{
+			"client": {
+				"type": "req",
+				"id": 1,
+				"op": "readTextFile",
+				"args": [
+					"../escape.txt"
+				]
+			},
+			"server": {
+				"type": "res",
+				"id": 1,
+				"ok": false,
+				"error": {
+					"kind": "file",
+					"code": "permission_denied"
+				}
+			}
+		},
+		{
+			"client": {
+				"type": "req",
+				"id": 2,
+				"op": "readTextFile",
+				"args": [
+					"inside.txt"
+				]
+			},
+			"server": {
+				"type": "res",
+				"id": 2,
+				"ok": true,
+				"value": "safe\n"
+			}
+		}
+	]
+}

@@ -28,10 +28,10 @@ import {
 	type ShellExecOptions,
 	type ShellExecResult,
 	type TextLineReader,
-	type WatchChange,
+	type FileChange,
 	type WatchTarget,
 } from "@earendil-works/pi-durable/env";
-import type { Context } from "@earendil-works/chord";
+import type { Context } from "@earendil-works/chord/context";
 import { RelayConnectionError } from "./transport.ts";
 
 export interface FallbackExecutionEnvOptions {
@@ -183,7 +183,7 @@ export class FallbackExecutionEnv implements ExecutionEnv {
 	openDirReader(path: string, context: Context): Promise<Result<DirReader, FileError>> {
 		return this.read((env) => env.openDirReader(path, context));
 	}
-	watch(targets: readonly WatchTarget[], onChange: (change: WatchChange) => void, context: Context): Promise<Result<FileWatcher, FileError>> {
+	watch(targets: readonly WatchTarget[], onChange: (change: FileChange) => void, context: Context): Promise<Result<FileWatcher, FileError>> {
 		return this.read((env) => env.watch(targets, onChange, context));
 	}
 

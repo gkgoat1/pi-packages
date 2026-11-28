@@ -15,7 +15,7 @@
  * - File watching is not relayed (v1): `watch()` reports `not_supported`.
  */
 
-import type { Context } from "@earendil-works/chord";
+import type { Context } from "@earendil-works/chord/context";
 import {
 	err,
 	ExecutionError,
@@ -33,7 +33,7 @@ import {
 	type ShellExecResult,
 	type TextLine,
 	type TextLineReader,
-	type WatchChange,
+	type FileChange,
 	type WatchTarget,
 } from "@earendil-works/pi-durable/env";
 import { RELAY_PROTOCOL_VERSION, type ClientFrame, type RelayResponse, type ServerFrame } from "./protocol.ts";
@@ -309,7 +309,7 @@ export class RelayedExecutionEnv implements ExecutionEnv {
 		return this.call("createTempFile", [options], context, { pure: false });
 	}
 
-	watch(_targets: readonly WatchTarget[], _onChange: (change: WatchChange) => void, _context: Context): Promise<Result<FileWatcher, FileError>> {
+	watch(_targets: readonly WatchTarget[], _onChange: (change: FileChange) => void, _context: Context): Promise<Result<FileWatcher, FileError>> {
 		return Promise.resolve(NOT_WATCHING);
 	}
 

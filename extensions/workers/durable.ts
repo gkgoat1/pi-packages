@@ -32,7 +32,8 @@ import {
 	type EntryId,
 	type TaskId,
 } from "@earendil-works/pi-durable";
-import { Type, type AssistantMessage } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
 
 // ─── Policy ──────────────────────────────────────────────────────────────────
 
