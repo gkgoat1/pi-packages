@@ -4,6 +4,12 @@
  *
  * Ported from pi-blackhole@0.5.19 (src/types.ts) — workerd-safe (pure types).
  */
+export interface FileOps {
+	readFiles?: string[];
+	modifiedFiles?: string[];
+	createdFiles?: string[];
+}
+
 export type NormalizedBlock =
 	| { kind: "user"; text: string; sourceIndex?: number }
 	| { kind: "assistant"; text: string; sourceIndex?: number }
