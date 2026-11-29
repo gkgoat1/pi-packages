@@ -119,12 +119,18 @@ export function createQuestionToolExtension(
 				throw new Error("ask_human: the question timed out without an answer");
 			}
 
-			// Fresh call: validate, create the batch, park.
+			// Fresh call: validate, create the batch, park. The batch's context
+			// carries the agent name + parked task id so the worker's answer path
+			// signals THIS task when the operator answers (the cross-DO wake wire).
 			const request = buildBatch(args.questions, args.context);
 			const invalid = validateBatch(request, maxQuestions);
 			if (invalid) throw new Error(`ask_human: ${invalid}`);
 
-			const created = await transport.createBatch(request);
+			// The transport's createBatch tags the batch with the ask's task id so
+			// the answer route knows which parked task to signal.
+			const created = await transport.createBatch(request, {
+				taskId: String(api.taskId),
+			});
 			const deadline = Date.now() + askDeadlineMs;
 			const checkpointData: AskCheckpoint = {
 				batchId: created.id,
