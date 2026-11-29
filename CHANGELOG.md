@@ -23,6 +23,17 @@ Pi 1.7 host line migration (see docs/pi-1.7-migration-audit.md).
   pass `resolveModel` to scope billed OM calls (omitting it = unscoped).
   Local host: **disabled by default** — set `PI_BLACKHOLE_REOPENED=true` to
   enable.
+- **Question Tool** (`./dist/question-tool` local extension +
+  `./question-tool/durable` library subpath): `ask_human` as a native harness
+  tool — the gkqa fold. Replaces the `gkqa-ask` binary + its second OIDC
+  question grant: the tool rides the agent's own session / `agent:cloud`
+  grant. Dual-mode: the local host blocks on a fail-soft abort-aware bounded
+  poll; a pi-durable host PARKS via `ToolPark` (sleep + a per-batch
+  `AnswerReceived` signal + checkpoint) so an evicted DO resumes the ask
+  instead of losing it, and an unanswered-forever ask degrades to a tool
+  error on its deadline rather than orphaning a parked task. Also ships the
+  `present` tool (presentations stay a tool via an injected transport seam).
+  Local host: **disabled by default** — set `PI_QUESTION_TOOL=true` to enable.
 
 ## 0.4.0 — 2026-10-27
 

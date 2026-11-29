@@ -37,8 +37,12 @@ export interface AnswersResponse {
 /** The transport seam: how a batch is created and answers polled. Injected so
  *  the core is runtime-agnostic (local fetch vs worker DO call). */
 export interface QuestionTransport {
-    /** Create a batch; resolves with the batch id + expiry. */
-    createBatch(request: BatchCreateRequest): Promise<BatchCreateResponse>;
+    /** Create a batch; resolves with the batch id + expiry. The optional
+     *  `hint.taskId` tags the batch with the asking (parked) task so the worker's
+     *  answer path can signal it — the cloud cross-DO wake wire. */
+    createBatch(request: BatchCreateRequest, hint?: {
+        taskId?: string;
+    }): Promise<BatchCreateResponse>;
     /** Poll a batch's answers; resolves with the current answers (empty while open). */
     pollAnswers(batchId: string): Promise<Answer[]>;
     /** The batch's status; resolves undefined when the batch is gone. */

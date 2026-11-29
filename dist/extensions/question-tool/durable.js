@@ -81,12 +81,18 @@ export function createQuestionToolExtension(options) {
                 // Woken by the deadline without an answer: tool error.
                 throw new Error("ask_human: the question timed out without an answer");
             }
-            // Fresh call: validate, create the batch, park.
+            // Fresh call: validate, create the batch, park. The batch's context
+            // carries the agent name + parked task id so the worker's answer path
+            // signals THIS task when the operator answers (the cross-DO wake wire).
             const request = buildBatch(args.questions, args.context);
             const invalid = validateBatch(request, maxQuestions);
             if (invalid)
                 throw new Error(`ask_human: ${invalid}`);
-            const created = await transport.createBatch(request);
+            // The transport's createBatch tags the batch with the ask's task id so
+            // the answer route knows which parked task to signal.
+            const created = await transport.createBatch(request, {
+                taskId: String(api.taskId),
+            });
             const deadline = Date.now() + askDeadlineMs;
             const checkpointData = {
                 batchId: created.id,
@@ -106,8 +112,32 @@ export function createQuestionToolExtension(options) {
             };
         },
     });
+    const present = options.presentTransport
+        ? defineTool({
+            name: "present",
+            description: "Present an HTML document to the operator in a sandboxed view. " +
+                "Pass the full HTML; the call returns the render URL the operator can open.",
+            parameters: Type.Object({
+                html: Type.String({ description: "The full HTML document to present" }),
+                title: Type.Optional(Type.String({ description: "A title for the presentation" })),
+            }),
+            execute: async (args, _api, _context) => {
+                if (!args.html || args.html.length === 0)
+                    throw new Error("present: html is required");
+                const result = await options.presentTransport.presentHtml(args.html, args.title);
+                return {
+                    output: [{ type: "text", text: result.url }],
+                    structuredOutput: { url: result.url },
+                };
+            },
+        })
+        : undefined;
     return defineExtension({
         name: "question-tool",
-        tools: [askHuman],
+        tools: [askHuman, ...(present ? [present] : [])],
     });
 }
+/** The answer-received signal token, exported so the worker's answer path can
+ *  signal a parked ask_human task (the cross-DO wake wire). Declared after the
+ *  const it re-exports (a re-export before the declaration is a TDZ error). */
+export const AnswerReceivedSignal = AnswerReceived;

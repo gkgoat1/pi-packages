@@ -35,6 +35,7 @@ Each extension is also runtime-disabled by default, so enabling it with `pi conf
 - Gondolin Sandbox: set `"enabled": true` in its config or `PI_GONDOLIN_ENABLED=true` (QEMU required; `accel` defaults to `tcg` for nested VMs); see [`extensions/gondolin/README.md`](extensions/gondolin/README.md) and [`examples/gondolin.json.example`](examples/gondolin.json.example).
 - Tool Output Limit: set `"enabled": true` in `~/.pi/agent/tool-output-limit.json` or a trusted `.pi/tool-output-limit.json`; see [`extensions/tool-output-limit/README.md`](extensions/tool-output-limit/README.md).
 - Blackhole Reopened: set `PI_BLACKHOLE_REOPENED=true`; deterministic compaction + observational memory for the local host (a pi-blackhole 0.5.19 port). Manual `compact("…")` with instructions still uses the stock LLM summarizer.
+- Question Tool: set `PI_QUESTION_TOOL=true`; `ask_human` + `present` as native tools (the gkqa fold — rides the agent's own session grant, no separate question credential). Needs the question worker URL/credential configured; unconfigured it fails soft with an explicit tool error.
 
 ## Durable entrypoints
 
