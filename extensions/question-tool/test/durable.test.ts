@@ -87,3 +87,27 @@ test("an ask woken past its deadline errors (no orphaned park)", async () => {
 		/timed out/,
 	);
 });
+
+test("present tool submits HTML and returns the render URL", async () => {
+	const presented: { html?: string; title?: string } = {};
+	const ext = createQuestionToolExtension({
+		enabled: true,
+		transport: fakeTransport([]),
+		presentTransport: {
+			async presentHtml(html, title) {
+				presented.html = html;
+				presented.title = title;
+				return { url: "https://present.example/abc123" };
+			},
+		},
+	});
+	const tool = ext.tools!.find((t) => t.name === "present")!;
+	const result = await tool.execute({ html: "<html><body>hi</body></html>", title: "Demo" }, fakeApi(), undefined as never);
+	assert.equal(presented.html, "<html><body>hi</body></html>");
+	assert.equal((result as { structuredOutput: { url: string } }).structuredOutput.url, "https://present.example/abc123");
+});
+
+test("present tool is not registered without a presentTransport", () => {
+	const ext = createQuestionToolExtension({ enabled: true, transport: fakeTransport([]) });
+	assert.equal(ext.tools!.some((t) => t.name === "present"), false);
+});
