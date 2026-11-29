@@ -14,19 +14,32 @@ import type { OmConfig, OmModelRef } from "./config.js";
 import type { OmStorage } from "./storage.js";
 import type { Entry } from "./ledger/types.js";
 export type OmWorkerKind = "observer" | "reflector" | "dropper";
-/** One worker turn: the host runs the model and returns the tool-call args it
- *  produced (the observer/reflector/dropper record_* payload), or undefined on
- *  failure. The host owns the model registry + the agentLoop mechanics; the
- *  runtime owns prompts, thresholds, cooldowns, and ledger writes. */
-export type OmWorkerRunner = (args: {
+/** The model-resolution + execution seam the host injects. The host owns the
+ *  model registry and runs the agent loop; the runtime owns thresholds,
+ *  cooldowns, and ledger writes. */
+export type OmWorkerRunner = (args: OmWorkerRunArgs) => Promise<unknown | undefined>;
+/** Inputs for one worker turn. `prompt` is the serialized conversation chunk /
+ *  review input; the per-worker fields carry the structured context the agent
+ *  needs (prior reflections/observations for citation + supersession). */
+export interface OmWorkerRunArgs {
     worker: OmWorkerKind;
     /** The resolved (scope-applied) model ref the host must run. */
     model: OmModelRef;
-    /** The serialized prompt for this worker turn. */
+    /** The serialized prompt for this worker turn (the chunk / review input). */
     prompt: string;
     /** Max output tokens the host may generate. */
     maxOutputTokens: number;
-}) => Promise<unknown | undefined>;
+    /** Prior reflections (rendered), for the reflector/observer preamble. */
+    priorReflections?: string[];
+    /** Prior observations (rendered), for the observer/dropper preamble. */
+    priorObservations?: string[];
+    /** Ids valid as supersedes targets (the rendered priorObservationIds). */
+    priorObservationIds?: string[];
+    /** Source entry ids the observer may cite. */
+    allowedSourceEntryIds?: string[];
+    /** Source entry id -> display timestamp, for observation timestamps. */
+    sourceEntryTimestamps?: Record<string, string>;
+}
 /**
  * Optional scope hook (review point 4): the gkgoat-worker glue passes
  * `scopeModel` through here so OIDC workloads get scoped OM calls. A host that
@@ -75,6 +88,6 @@ export declare class OmRuntime {
      * failure / no available model. Never throws — a worker failure degrades OM
      * rather than failing the session.
      */
-    runWorkerTurn(worker: OmWorkerKind, prompt: string, maxOutputTokens: number): Promise<unknown | undefined>;
+    runWorkerTurn(worker: OmWorkerKind, prompt: string, maxOutputTokens: number, inputs?: Partial<Omit<OmWorkerRunArgs, "worker" | "model" | "prompt" | "maxOutputTokens">>): Promise<unknown | undefined>;
 }
 export {};

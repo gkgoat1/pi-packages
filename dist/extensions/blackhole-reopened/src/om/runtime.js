@@ -102,14 +102,14 @@ export class OmRuntime {
      * failure / no available model. Never throws — a worker failure degrades OM
      * rather than failing the session.
      */
-    async runWorkerTurn(worker, prompt, maxOutputTokens) {
+    async runWorkerTurn(worker, prompt, maxOutputTokens, inputs = {}) {
         const model = await this.resolveWorkerModel(worker);
         if (!model) {
             debugLog("om.worker.no_model", { worker });
             return undefined;
         }
         try {
-            return await this.deps.runWorker({ worker, model, prompt, maxOutputTokens });
+            return await this.deps.runWorker({ worker, model, prompt, maxOutputTokens, ...inputs });
         }
         catch (error) {
             const message = error instanceof Error ? error.message : String(error);

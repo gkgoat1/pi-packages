@@ -34,6 +34,7 @@ import type { SyncSha256Hex } from "./src/om/ids.js";
 import type { CalculateContextTokens, EstimateMessageTokens } from "./src/om/tokens.js";
 import type { DebugSink } from "./src/om/debug-log.js";
 import { type GitRunner } from "./src/extract/git-status.js";
+import type { Models } from "@earendil-works/pi-ai/models";
 export interface BlackholeReopenedOptions {
     /** Fail-closed: the extension inert unless enabled === true. */
     enabled?: boolean;
@@ -56,12 +57,22 @@ export interface BlackholeReopenedOptions {
         id: string;
     };
     /**
+     * The harness's Models registry (api.models). When provided, the OM workers
+     * execute live via `createOmWorkerRunner` (models resolved through
+     * `models.getModel()`, auth via `models.getAuth()`, streamed via
+     * `models.streamSimple()`); the `resolveModel` scope hook still bounds them.
+     * When omitted, `runWorker` must be supplied or OM workers are inert (the
+     * deterministic compaction still works either way).
+     */
+    models?: Models;
+    /**
      * SCOPE HOOK (review point 4): resolve a worker's requested model to the
      * scoped ref to run (the gkgoat-worker glue passes scopeModel through here).
      * Omitting it yields UNSCOPED OM worker calls — see the module docstring.
      */
     resolveModel?: OmResolveModel;
-    /** Run one OM worker turn (host-owned model execution). */
+    /** Run one OM worker turn (host-owned model execution). Overrides the
+     *  `models`-based runner when both are set. */
     runWorker?: OmWorkerRunner;
     /** Optional git runner (Node: execFileSync; workerd: omit — no git). */
     gitRunner?: GitRunner;
