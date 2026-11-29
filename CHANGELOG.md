@@ -11,6 +11,18 @@ Pi 1.7 host line migration (see docs/pi-1.7-migration-audit.md).
   durable/extension surfaces survived unchanged.
 - dist/ rebuilt under the rolldown + zshy layout (durable libraries now emit to
   `dist/extensions/<name>/` with `.d.ts`).
+- **Blackhole Reopened** (`./dist/blackhole-reopened` local extension +
+  `./blackhole-reopened/durable` library subpath): dual-mode port of
+  pi-blackhole 0.5.19 (k0valik/pi-blackhole) — deterministic (zero-model-call)
+  structural compaction plus observational memory (Observer/Reflector/Dropper
+  workers, reflection-pool priority tiers, per-cause cooldowns). One codebase,
+  two entrypoints: local `session_before_compact` for the Pi host and
+  `CompactionHooks.beforeCompact` for pi-durable harnesses. Fail-open: any
+  error or a manual `compact()` with instructions defers to the stock LLM
+  summarizer. Durable hosts: OM models resolve from the harness registry only;
+  pass `resolveModel` to scope billed OM calls (omitting it = unscoped).
+  Local host: **disabled by default** — set `PI_BLACKHOLE_REOPENED=true` to
+  enable.
 
 ## 0.4.0 — 2026-10-27
 

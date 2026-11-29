@@ -34,6 +34,7 @@ Each extension is also runtime-disabled by default, so enabling it with `pi conf
 - Workers: set `"enabled": true` in the target project's `.pi/workers.json`; start from [`examples/workers.json.example`](examples/workers.json.example) and see [`extensions/workers/README.md`](extensions/workers/README.md).
 - Gondolin Sandbox: set `"enabled": true` in its config or `PI_GONDOLIN_ENABLED=true` (QEMU required; `accel` defaults to `tcg` for nested VMs); see [`extensions/gondolin/README.md`](extensions/gondolin/README.md) and [`examples/gondolin.json.example`](examples/gondolin.json.example).
 - Tool Output Limit: set `"enabled": true` in `~/.pi/agent/tool-output-limit.json` or a trusted `.pi/tool-output-limit.json`; see [`extensions/tool-output-limit/README.md`](extensions/tool-output-limit/README.md).
+- Blackhole Reopened: set `PI_BLACKHOLE_REOPENED=true`; deterministic compaction + observational memory for the local host (a pi-blackhole 0.5.19 port). Manual `compact("…")` with instructions still uses the stock LLM summarizer.
 
 ## Durable entrypoints
 
