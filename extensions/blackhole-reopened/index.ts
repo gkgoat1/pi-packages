@@ -15,6 +15,11 @@
  *
  * Node seams (createHash, ~/.pi/agent storage, git) are wired here; the durable
  * entrypoint injects workerd-safe equivalents.
+ *
+ * Like every extension in this package, it is DISABLED by default: the
+ * compaction hook installs only when opted in via PI_BLACKHOLE_REOPENED=true
+ * (or "1"/"yes"). Without the opt-in the extension is an inert no-op, so
+ * installing/upgrading the package never silently changes compaction behavior.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -26,7 +31,12 @@ import { calculateContextTokens, estimateTokens } from "@earendil-works/pi-codin
 import { configureGitRunner } from "./src/extract/git-status.js";
 import { execFileSync } from "node:child_process";
 
+/** Truthy opt-in values for PI_BLACKHOLE_REOPENED. */
+const OPT_IN = new Set(["1", "true", "yes"]);
+
 export default function (pi: ExtensionAPI) {
+	if (!OPT_IN.has((process.env.PI_BLACKHOLE_REOPENED ?? "").trim().toLowerCase())) return;
+
 	// Wire the Node seams the shared core needs.
 	configureHashId((content) => createHash("sha256").update(content).digest("hex"));
 	configureTokenEstimators({

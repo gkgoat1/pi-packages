@@ -144,7 +144,8 @@
 			"./dist/thinking-compression",
 			"./dist/gondolin",
 			"./dist/radare2",
-			"./dist/tool-output-limit"
+			"./dist/tool-output-limit",
+			"./dist/blackhole-reopened"
 		],
 		"skills": [
 			"./dist/radare2/skills/radare2"
