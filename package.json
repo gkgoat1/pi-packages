@@ -121,6 +121,11 @@
 			"import": "./dist/extensions/cloud-agent/durable.js",
 			"default": "./dist/extensions/cloud-agent/durable.js"
 		},
+		"./blackhole-reopened/durable": {
+			"types": "./dist/extensions/blackhole-reopened/durable.d.ts",
+			"import": "./dist/extensions/blackhole-reopened/durable.js",
+			"default": "./dist/extensions/blackhole-reopened/durable.js"
+		},
 		"./env-relay": {
 			"types": "./dist/env-relay/index.d.ts",
 			"import": "./dist/env-relay/index.js",
@@ -159,6 +164,7 @@
 			"./classifier-hooks/durable": "./extensions/classifier-hooks/durable.ts",
 			"./context-files/durable": "./extensions/context-files/durable.ts",
 			"./cloud-agent/durable": "./extensions/cloud-agent/durable.ts",
+			"./blackhole-reopened/durable": "./extensions/blackhole-reopened/durable.ts",
 			"./env-relay": "./env-relay/index.ts",
 			"./env-relay/node": "./env-relay/node.ts"
 		},
