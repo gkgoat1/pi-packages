@@ -126,6 +126,11 @@
 			"import": "./dist/extensions/blackhole-reopened/durable.js",
 			"default": "./dist/extensions/blackhole-reopened/durable.js"
 		},
+		"./question-tool/durable": {
+			"types": "./dist/extensions/question-tool/durable.d.ts",
+			"import": "./dist/extensions/question-tool/durable.js",
+			"default": "./dist/extensions/question-tool/durable.js"
+		},
 		"./env-relay": {
 			"types": "./dist/env-relay/index.d.ts",
 			"import": "./dist/env-relay/index.js",
@@ -145,7 +150,8 @@
 			"./dist/gondolin",
 			"./dist/radare2",
 			"./dist/tool-output-limit",
-			"./dist/blackhole-reopened"
+			"./dist/blackhole-reopened",
+			"./dist/question-tool"
 		],
 		"skills": [
 			"./dist/radare2/skills/radare2"
@@ -166,6 +172,7 @@
 			"./context-files/durable": "./extensions/context-files/durable.ts",
 			"./cloud-agent/durable": "./extensions/cloud-agent/durable.ts",
 			"./blackhole-reopened/durable": "./extensions/blackhole-reopened/durable.ts",
+			"./question-tool/durable": "./extensions/question-tool/durable.ts",
 			"./env-relay": "./env-relay/index.ts",
 			"./env-relay/node": "./env-relay/node.ts"
 		},
